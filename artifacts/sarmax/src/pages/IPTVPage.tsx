@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, X, WifiOff, Maximize, Volume2, VolumeX,
-  ChevronLeft, Tv2, Radio, RotateCcw, Signal, Globe,
+  ChevronLeft, Tv2, Radio, RotateCcw, Signal,
   Wifi, ChevronRight, ListFilter, Home, AlertCircle
 } from 'lucide-react';
 import Hls from 'hls.js';
@@ -223,7 +223,6 @@ function HLSPlayer({ channel }: { channel: Channel | null }) {
                 </span>
               )}
               {channel.quality && <span className="text-[10px] text-white/40">{channel.quality}</span>}
-              {channel.geoBlocked && <Globe className="w-3 h-3 text-yellow-400/60" />}
             </div>
           </div>
         </div>
@@ -282,8 +281,6 @@ function ChannelItem({ channel, isActive, onClick }: { channel: Channel; isActiv
         <div className="flex items-center gap-2 mt-0.5">
           {channel.quality && <span className="text-[10px] text-white/30 font-medium">{channel.quality}</span>}
           {channel.group && <span className="text-[10px] text-white/20">{channel.group}</span>}
-          {channel.geoBlocked && <Globe className="w-2.5 h-2.5 text-yellow-400/40" />}
-          {channel.not247 && <span className="text-[10px] text-white/25">On-air</span>}
         </div>
       </div>
 
@@ -397,7 +394,7 @@ export default function IPTVPage() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5 scrollbar-hide">
+          <div className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5 channel-scroll">
             {loading && (
               <div className="flex flex-col items-center gap-3 py-16">
                 <div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(250,200,50,0.2)', borderTopColor: '#facc15' }} />
@@ -442,7 +439,6 @@ export default function IPTVPage() {
                 <div className="flex items-center gap-3 text-[11px] text-white/30">
                   <span className="flex items-center gap-1"><Wifi className="w-3 h-3" /> {selected.group}</span>
                   {selected.quality && <span>{selected.quality}</span>}
-                  {selected.geoBlocked && <span className="flex items-center gap-1 text-yellow-400/50"><Globe className="w-3 h-3" /> Geo-restricted</span>}
                 </div>
               </div>
               <div className="hidden md:flex items-center gap-2">

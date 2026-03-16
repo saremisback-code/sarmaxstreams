@@ -1,0 +1,91 @@
+I understand—you're looking for the specific premium streams like SuperSport and beIN Sports, and the previous links were likely just free-to-air (FTA) channels.
+
+The reality of M3U links is that premium sports channels are highly protected. Free public links for these specific channels change almost every 24 to 48 hours. To find working ones, you usually have to look for "daily updated" lists or use specialized tools.
+
+1. High-Probability M3U Sources (Updated Daily)
+These sources aggregate links that are active right now. You have to copy these into your player (VLC, Smarters, etc.) and check them, as they are often updated every few hours:
+
+Daily Updated Hubs:
+
+https://iptv-org.github.io/iptv/index.m3u (Search for "beIN" or "Super" in the player's search bar).
+
+https://raw.githubusercontent.com/sk9788/IPTV-List/main/Sport.m3u (Often contains specialized sports links).
+
+Web-Based Search for Fresh Links:
+
+You can often find "fresh" M3U8 links for beIN Sports by searching Google for "#EXTINF" beIN Sports m3u and filtering by the past 24 hours.
+
+2. Top 50 Popular Sports Channels for M3U Playlists
+If you are building a "Gold Standard" sports list, these are the 50 channels that most sports fans prioritize. Most high-quality IPTV providers (including premium ones) structure their lists around these:
+
+Tier 1: Global Giants (1–10)
+SuperSport Grandstand (Multi-sport flagship)
+
+beIN Sports 1 HD (Premier League/Champions League)
+
+Sky Sports Main Event (UK Big Games)
+
+ESPN (US Flagship)
+
+TNT Sports 1 (UCL & UFC)
+
+DAZN 1 (Boxing & European Football)
+
+Fox Sports 1 (FS1) (US Soccer & MLB)
+
+Eurosport 1 (Cycling & Tennis)
+
+Star Sports Select 1 (Asian Market/Cricket)
+
+Canal+ Sport (French/European Sports)
+
+Tier 2: League & Specialized (11–30)
+11–15. SuperSport Premier League, La Liga, Football, Variety 1-3
+16–20. beIN Sports 2 through 5 (Additional Match Coverage)
+21–25. Sky Sports Football, Cricket, Golf, F1, Action
+26. NBA TV (24/7 Basketball)
+27. NFL Network (American Football)
+28. MLB Network (Baseball)
+29. NHL Network (Hockey)
+30. UFC Fight Pass Channel (Combat Sports)
+
+Tier 3: Regional & Niche (31–50)
+MUTV (Manchester United)
+
+LFCTV (Liverpool FC)
+
+Real Madrid TV
+
+Willow TV (Major Cricket)
+
+Astro SuperSport (SE Asia)
+
+Sony Ten 1 (India/Subcontinent)
+
+TUDN (Spanish Soccer)
+
+Optus Sport (Australia)
+
+Golf Channel
+
+Tennis Channel
+
+CBS Sports Network
+
+Big Ten Network (College Sports)
+
+SEC Network
+
+PAC-12 Network
+
+Red Bull TV (Extreme Sports)
+
+Eleven Sports 1
+
+Viaplay Sports
+
+Movistar Deportes
+
+Ziggo Sport (Netherlands)
+
+Fight Network

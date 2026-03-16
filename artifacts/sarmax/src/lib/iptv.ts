@@ -27,10 +27,15 @@ async function fetchM3U(url: string): Promise<Channel[]> {
   }
 }
 
+function isUsable(c: Channel): boolean {
+  return !c.geoBlocked && !c.not247;
+}
+
 export async function fetchChannels(): Promise<Channel[]> {
   const all = await fetchM3U(M3U_SOURCES[0]);
-  const popular = all.filter(c => isPopularChannel(c.name));
-  return popular.length >= 10 ? popular : all.slice(0, 60);
+  const usable = all.filter(isUsable);
+  const popular = usable.filter(c => isPopularChannel(c.name));
+  return popular.length >= 10 ? popular : usable.slice(0, 60);
 }
 
 export async function fetchAllChannels(): Promise<Channel[]> {
@@ -40,6 +45,7 @@ export async function fetchAllChannels(): Promise<Channel[]> {
   for (const r of results) {
     if (r.status === 'fulfilled') {
       for (const ch of r.value) {
+        if (!isUsable(ch)) continue;
         const key = ch.url;
         if (!seen.has(key)) {
           seen.add(key);
