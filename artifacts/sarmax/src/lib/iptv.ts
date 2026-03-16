@@ -11,7 +11,9 @@ export interface Channel {
 }
 
 const M3U_SOURCES = [
-  'https://iptv-org.github.io/iptv/categories/sport.m3u',
+  'https://iptv-org.github.io/iptv/categories/sports.m3u',
+  'https://iptv-org.github.io/iptv/categories/news.m3u',
+  'https://iptv-org.github.io/iptv/categories/general.m3u',
   'https://raw.githubusercontent.com/winnie3101/WinnieIPTV/main/Winnie.m3u',
   'https://raw.githubusercontent.com/sk9788/IPTV-List/main/Sport.m3u',
 ];
