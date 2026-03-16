@@ -48,41 +48,7 @@ function isUsable(c: Channel): boolean {
   return !c.geoBlocked && !c.not247;
 }
 
-async function probeStream(url: string): Promise<boolean> {
-  try {
-    await fetch(url, {
-      method: 'GET',
-      mode: 'no-cors',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function filterWorking(
-  channels: Channel[],
-  onProgress?: (done: number, total: number) => void,
-): Promise<Channel[]> {
-  const BATCH = 20;
-  const working: Channel[] = [];
-  let done = 0;
-
-  for (let i = 0; i < channels.length; i += BATCH) {
-    const batch = channels.slice(i, i + BATCH);
-    const results = await Promise.all(batch.map(c => probeStream(c.url)));
-    for (let j = 0; j < batch.length; j++) {
-      if (results[j]) working.push(batch[j]);
-    }
-    done += batch.length;
-    onProgress?.(Math.min(done, channels.length), channels.length);
-  }
-  return working;
-}
-
-export type LoadStage = 'fetching' | 'checking' | 'done';
+export type LoadStage = 'fetching' | 'done';
 
 export interface LoadProgress {
   stage: LoadStage;
@@ -112,14 +78,8 @@ export async function loadChannels(
     }
   }
 
-  onProgress?.({ stage: 'checking', done: 0, total: all.length });
-
-  const working = await filterWorking(all, (done, total) => {
-    onProgress?.({ stage: 'checking', done, total });
-  });
-
-  onProgress?.({ stage: 'done', done: working.length, total: working.length });
-  return working;
+  onProgress?.({ stage: 'done', done: all.length, total: all.length });
+  return all;
 }
 
 function parseM3U(text: string): Channel[] {

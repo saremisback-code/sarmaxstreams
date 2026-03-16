@@ -6,7 +6,7 @@ import {
   Wifi, ChevronRight, Home, AlertCircle, RefreshCw
 } from 'lucide-react';
 import Hls from 'hls.js';
-import { loadChannels, Channel, LoadProgress } from '@/lib/iptv';
+import { loadChannels, Channel } from '@/lib/iptv';
 import sarmaxLogo from '@/assets/sarmax-logo.png';
 
 function ChannelLogo({ src, name, size = 'md' }: { src: string; name: string; size?: 'sm' | 'md' | 'lg' }) {
@@ -303,7 +303,6 @@ export default function IPTVPage() {
   const [filtered, setFiltered] = useState<Channel[]>([]);
   const [selected, setSelected] = useState<Channel | null>(null);
   const [search, setSearch] = useState('');
-  const [progress, setProgress] = useState<LoadProgress>({ stage: 'fetching', done: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
@@ -311,9 +310,9 @@ export default function IPTVPage() {
   const runLoad = useCallback(async () => {
     setLoading(true);
     try {
-      const working = await loadChannels(p => setProgress(p));
-      setChannels(working);
-      setFiltered(working);
+      const chs = await loadChannels();
+      setChannels(chs);
+      setFiltered(chs);
       setLastRefresh(new Date());
     } finally {
       setLoading(false);
@@ -334,11 +333,6 @@ export default function IPTVPage() {
     ));
   }, [search, channels]);
 
-  const loadingLabel = loading
-    ? progress.stage === 'fetching'
-      ? 'Fetching channels…'
-      : `Checking ${progress.done}/${progress.total}…`
-    : null;
 
   return (
     <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'hsl(220 22% 5%)' }}>
@@ -424,18 +418,7 @@ export default function IPTVPage() {
             {loading && (
               <div className="flex flex-col items-center gap-3 py-16 px-4">
                 <div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(250,200,50,0.2)', borderTopColor: '#facc15' }} />
-                <p className="text-[11px] text-white/40 text-center">{loadingLabel}</p>
-                {progress.stage === 'checking' && progress.total > 0 && (
-                  <div className="w-full max-w-[140px] h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        background: '#facc15',
-                        width: `${Math.round((progress.done / progress.total) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                )}
+                <p className="text-[11px] text-white/40 text-center">Loading channels…</p>
               </div>
             )}
             {!loading && filtered.length === 0 && (
