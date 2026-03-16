@@ -11,14 +11,31 @@ export interface Channel {
 }
 
 const M3U_SOURCES = [
-  'https://iptv-org.github.io/iptv/categories/sports.m3u',
-  'https://iptv-org.github.io/iptv/categories/news.m3u',
-  'https://iptv-org.github.io/iptv/categories/general.m3u',
+  'https://iptv-org.github.io/iptv/categories/sport.m3u',
+  'https://raw.githubusercontent.com/winnie3101/WinnieIPTV/main/Winnie.m3u',
+  'https://raw.githubusercontent.com/sk9788/IPTV-List/main/Sport.m3u',
+];
+
+const DIRECT_CHANNELS: Channel[] = [
+  {
+    id: 'direct-lenz-sport-1',
+    name: 'Sport Live HD',
+    logo: '',
+    url: 'https://lenz.splus.ir/PLTV/88888888/224/3221226845/index.m3u8',
+    group: 'Sports',
+    quality: 'HD',
+    geoBlocked: false,
+    not247: false,
+    featured: true,
+  },
 ];
 
 async function fetchM3U(url: string): Promise<Channel[]> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(12000),
+      cache: 'no-store',
+    });
     if (!res.ok) return [];
     const text = await res.text();
     return parseM3U(text);
@@ -31,50 +48,78 @@ function isUsable(c: Channel): boolean {
   return !c.geoBlocked && !c.not247;
 }
 
-export async function fetchChannels(): Promise<Channel[]> {
-  const all = await fetchM3U(M3U_SOURCES[0]);
-  const usable = all.filter(isUsable);
-  const popular = usable.filter(c => isPopularChannel(c.name));
-  return popular.length >= 10 ? popular : usable.slice(0, 60);
+async function probeStream(url: string): Promise<boolean> {
+  try {
+    await fetch(url, {
+      method: 'GET',
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export async function fetchAllChannels(): Promise<Channel[]> {
+async function filterWorking(
+  channels: Channel[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<Channel[]> {
+  const BATCH = 20;
+  const working: Channel[] = [];
+  let done = 0;
+
+  for (let i = 0; i < channels.length; i += BATCH) {
+    const batch = channels.slice(i, i + BATCH);
+    const results = await Promise.all(batch.map(c => probeStream(c.url)));
+    for (let j = 0; j < batch.length; j++) {
+      if (results[j]) working.push(batch[j]);
+    }
+    done += batch.length;
+    onProgress?.(Math.min(done, channels.length), channels.length);
+  }
+  return working;
+}
+
+export type LoadStage = 'fetching' | 'checking' | 'done';
+
+export interface LoadProgress {
+  stage: LoadStage;
+  done: number;
+  total: number;
+}
+
+export async function loadChannels(
+  onProgress?: (p: LoadProgress) => void,
+): Promise<Channel[]> {
+  onProgress?.({ stage: 'fetching', done: 0, total: 0 });
+
   const results = await Promise.allSettled(M3U_SOURCES.map(fetchM3U));
-  const all: Channel[] = [];
-  const seen = new Set<string>();
+
+  const all: Channel[] = [...DIRECT_CHANNELS];
+  const seen = new Set<string>(DIRECT_CHANNELS.map(c => c.url));
+
   for (const r of results) {
     if (r.status === 'fulfilled') {
       for (const ch of r.value) {
         if (!isUsable(ch)) continue;
-        const key = ch.url;
-        if (!seen.has(key)) {
-          seen.add(key);
+        if (!seen.has(ch.url)) {
+          seen.add(ch.url);
           all.push(ch);
         }
       }
     }
   }
-  return all;
-}
 
-const POPULAR_KEYWORDS = [
-  'bein', 'ESPN', 'Eurosport', 'SuperSport', 'Sky Sport', 'DAZN',
-  'TNT Sport', 'Fox Sport', 'NBC Sport', 'Canal+', 'Canal Plus', 'Astro Sport',
-  'Star Sport', 'Sony Sport', 'Willow', 'TEN Sport', 'RMC Sport',
-  'Telefoot', 'Sport TV', 'LaLiga', 'Alkass', 'Movistar',
-  'Eleven Sport', 'Setanta', 'Optus Sport', 'CBS Sport', 'NFL Network',
-  'NBA TV', 'Golf Channel', 'Tennis Channel', 'Olympic',
-  'Motor Trend', 'FS1', 'FS2', 'BEK Sport', 'Arryadia', 'BahRain Sport',
-  'CBC Sport', 'Golazo', 'FloSport', 'Marquee', 'MAVTV', 'nhl', 'NFL',
-  'Barca TV', 'Real Madrid', 'Stadium', 'Yahoo Sport', 'fuboTV',
-  'BellatorMMA', 'UFC', 'One Championship', 'PFL',
-  'beIN SPORTS', 'beIN Sports', 'Al Jazeera', 'CNN', 'BBC', 'France 24',
-  'EuroNews', 'DW', 'NHK', 'RT ', 'Sky News', 'CGTN', 'Bloomberg',
-];
+  onProgress?.({ stage: 'checking', done: 0, total: all.length });
 
-function isPopularChannel(name: string): boolean {
-  const lower = name.toLowerCase();
-  return POPULAR_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()));
+  const working = await filterWorking(all, (done, total) => {
+    onProgress?.({ stage: 'checking', done, total });
+  });
+
+  onProgress?.({ stage: 'done', done: working.length, total: working.length });
+  return working;
 }
 
 function parseM3U(text: string): Channel[] {
@@ -109,7 +154,7 @@ function parseM3U(text: string): Channel[] {
         quality: currentMeta.quality || '',
         geoBlocked: currentMeta.geoBlocked || false,
         not247: currentMeta.not247 || false,
-        featured: isPopularChannel(currentMeta.name || ''),
+        featured: false,
       });
       currentMeta = null;
     }

@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   Search, X, WifiOff, Maximize, Volume2, VolumeX,
   ChevronLeft, Tv2, Radio, RotateCcw, Signal,
-  Wifi, ChevronRight, ListFilter, Home, AlertCircle
+  Wifi, ChevronRight, Home, AlertCircle, RefreshCw
 } from 'lucide-react';
 import Hls from 'hls.js';
-import { fetchChannels, fetchAllChannels, Channel } from '@/lib/iptv';
+import { loadChannels, Channel, LoadProgress } from '@/lib/iptv';
 import sarmaxLogo from '@/assets/sarmax-logo.png';
 
 function ChannelLogo({ src, name, size = 'md' }: { src: string; name: string; size?: 'sm' | 'md' | 'lg' }) {
@@ -296,31 +296,49 @@ function ChannelItem({ channel, isActive, onClick }: { channel: Channel; isActiv
   );
 }
 
+const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+
 export default function IPTVPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
-  const [allChannels, setAllChannels] = useState<Channel[]>([]);
   const [filtered, setFiltered] = useState<Channel[]>([]);
   const [selected, setSelected] = useState<Channel | null>(null);
   const [search, setSearch] = useState('');
+  const [progress, setProgress] = useState<LoadProgress>({ stage: 'fetching', done: 0, total: 0 });
   const [loading, setLoading] = useState(true);
-  const [showAll, setShowAll] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
-  useEffect(() => {
-    Promise.all([fetchChannels(), fetchAllChannels()]).then(([popular, all]) => {
-      setChannels(popular);
-      setAllChannels(all);
-      setFiltered(popular);
+  const runLoad = useCallback(async () => {
+    setLoading(true);
+    try {
+      const working = await loadChannels(p => setProgress(p));
+      setChannels(working);
+      setFiltered(working);
+      setLastRefresh(new Date());
+    } finally {
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }
   }, []);
 
   useEffect(() => {
-    const source = showAll ? allChannels : channels;
+    runLoad();
+    const interval = setInterval(runLoad, REFRESH_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [runLoad]);
+
+  useEffect(() => {
     const q = search.trim().toLowerCase();
-    if (!q) { setFiltered(source); return; }
-    setFiltered(source.filter(c => c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)));
-  }, [search, channels, allChannels, showAll]);
+    if (!q) { setFiltered(channels); return; }
+    setFiltered(channels.filter(c =>
+      c.name.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)
+    ));
+  }, [search, channels]);
+
+  const loadingLabel = loading
+    ? progress.stage === 'fetching'
+      ? 'Fetching channels…'
+      : `Checking ${progress.done}/${progress.total}…`
+    : null;
 
   return (
     <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'hsl(220 22% 5%)' }}>
@@ -378,27 +396,46 @@ export default function IPTVPage() {
         >
           <div className="flex-shrink-0 px-4 py-3 border-b border-white/5 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/25">
-                {showAll ? 'All Channels' : 'Popular'}
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,200,50,0.12)', color: '#facc15' }}>
-                {loading ? '…' : filtered.length}
-              </span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/25">Live Channels</span>
+              {!loading && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(250,200,50,0.12)', color: '#facc15' }}>
+                  {filtered.length}
+                </span>
+              )}
             </div>
-            <button
-              onClick={() => { setShowAll(s => !s); setSearch(''); }}
-              className="flex items-center gap-1 text-[10px] text-white/30 hover:text-white/60 transition-colors touch-manipulation px-2 py-1"
-            >
-              <ListFilter className="w-3 h-3" />
-              {showAll ? 'Popular' : 'All'}
-            </button>
+            <div className="flex items-center gap-1">
+              {lastRefresh && !loading && (
+                <span className="text-[9px] text-white/20">
+                  {lastRefresh.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+              <button
+                onClick={runLoad}
+                disabled={loading}
+                title="Refresh channels"
+                className="p-1.5 rounded-lg transition-colors text-white/25 hover:text-white/60 disabled:opacity-40 touch-manipulation"
+              >
+                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5 channel-scroll">
             {loading && (
-              <div className="flex flex-col items-center gap-3 py-16">
+              <div className="flex flex-col items-center gap-3 py-16 px-4">
                 <div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: 'rgba(250,200,50,0.2)', borderTopColor: '#facc15' }} />
-                <p className="text-[11px] text-white/30">Loading channels…</p>
+                <p className="text-[11px] text-white/40 text-center">{loadingLabel}</p>
+                {progress.stage === 'checking' && progress.total > 0 && (
+                  <div className="w-full max-w-[140px] h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        background: '#facc15',
+                        width: `${Math.round((progress.done / progress.total) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             )}
             {!loading && filtered.length === 0 && (
