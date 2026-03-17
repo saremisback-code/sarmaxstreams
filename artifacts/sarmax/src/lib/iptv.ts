@@ -47,7 +47,7 @@ async function fetchM3U(url: string): Promise<Channel[]> {
 }
 
 function isUsable(c: Channel): boolean {
-  return !c.geoBlocked && !c.not247;
+  return !c.geoBlocked && !c.not247 && c.url.startsWith('https://');
 }
 
 export type LoadStage = 'fetching' | 'done';
