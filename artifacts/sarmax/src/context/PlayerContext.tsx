@@ -12,6 +12,7 @@ interface PlayerState {
   progress: number;
   duration: number;
   currentTime: number;
+  playerReady: boolean;
 }
 
 interface PlayerContextType extends PlayerState {
@@ -43,6 +44,14 @@ declare global {
   }
 }
 
+function safePlay(player: YT.Player | null) {
+  try { if (player && typeof player.playVideo === 'function') player.playVideo(); } catch { /* ignore */ }
+}
+
+function safePause(player: YT.Player | null) {
+  try { if (player && typeof player.pauseVideo === 'function') player.pauseVideo(); } catch { /* ignore */ }
+}
+
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PlayerState>({
     currentTrack: null,
@@ -52,6 +61,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     progress: 0,
     duration: 0,
     currentTime: 0,
+    playerReady: false,
   });
 
   const playerRef = useRef<YT.Player | null>(null);
@@ -62,7 +72,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   stateRef.current = state;
 
   useEffect(() => {
-    if (window.YT && window.YT.Player) { apiReady.current = true; return; }
+    if (window.YT?.Player) { apiReady.current = true; return; }
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     document.head.appendChild(tag);
@@ -78,104 +88,128 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const startProgressTracking = useCallback(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
     intervalRef.current = window.setInterval(() => {
-      if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
-        const currentTime = playerRef.current.getCurrentTime();
-        const duration = playerRef.current.getDuration();
-        setState(prev => ({
-          ...prev,
-          currentTime,
-          duration,
-          progress: duration > 0 ? (currentTime / duration) * 100 : 0,
-        }));
-      }
+      try {
+        const p = playerRef.current;
+        if (p && typeof p.getCurrentTime === 'function') {
+          const currentTime = p.getCurrentTime() || 0;
+          const duration = p.getDuration() || 0;
+          setState(prev => ({
+            ...prev,
+            currentTime,
+            duration,
+            progress: duration > 0 ? (currentTime / duration) * 100 : 0,
+          }));
+        }
+      } catch { /* player not ready */ }
     }, 500);
   }, []);
 
   const createPlayer = useCallback((videoId: string) => {
-    if (playerRef.current) {
-      playerRef.current.loadVideoById(videoId);
-      return;
-    }
+    try {
+      if (playerRef.current && typeof playerRef.current.loadVideoById === 'function') {
+        playerRef.current.loadVideoById(videoId);
+        setState(prev => ({ ...prev, playerReady: true }));
+        return;
+      }
+    } catch { /* will create fresh */ }
+
     let container = document.getElementById('yt-player-container');
     if (!container) {
       container = document.createElement('div');
       container.id = 'yt-player-container';
-      container.style.cssText = 'position:absolute;top:-9999px;left:-9999px;width:1px;height:1px;';
+      container.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;pointer-events:none;';
       document.body.appendChild(container);
     }
     const playerDiv = document.createElement('div');
-    playerDiv.id = 'yt-player';
+    playerDiv.id = 'yt-player-' + Date.now();
     container.innerHTML = '';
     container.appendChild(playerDiv);
 
-    playerRef.current = new window.YT.Player('yt-player', {
+    setState(prev => ({ ...prev, playerReady: false }));
+
+    playerRef.current = new window.YT.Player(playerDiv.id, {
       height: '1', width: '1', videoId,
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0 },
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, origin: window.location.origin },
       events: {
         onReady: (event: YT.PlayerEvent) => {
-          event.target.setVolume(stateRef.current.volume);
-          event.target.playVideo();
-          startProgressTracking();
+          try {
+            event.target.setVolume(stateRef.current.volume);
+            event.target.playVideo();
+            setState(prev => ({ ...prev, playerReady: true }));
+            startProgressTracking();
+          } catch { /* ignore */ }
         },
         onStateChange: (event: YT.OnStateChangeEvent) => {
-          if (event.data === window.YT.PlayerState.PLAYING) {
-            setState(prev => ({ ...prev, isPlaying: true }));
-            startProgressTracking();
-          } else if (event.data === window.YT.PlayerState.PAUSED) {
-            setState(prev => ({ ...prev, isPlaying: false }));
-          } else if (event.data === window.YT.PlayerState.ENDED) {
-            setState(prev => {
-              if (prev.queue.length > 0) {
-                const [nextTrack, ...rest] = prev.queue;
-                setTimeout(() => createPlayer(nextTrack.id), 0);
-                return { ...prev, currentTrack: nextTrack, queue: rest, isPlaying: false };
-              }
-              return { ...prev, isPlaying: false, currentTime: 0, progress: 0 };
-            });
-          }
+          try {
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              setState(prev => ({ ...prev, isPlaying: true, playerReady: true }));
+              startProgressTracking();
+            } else if (event.data === window.YT.PlayerState.PAUSED) {
+              setState(prev => ({ ...prev, isPlaying: false }));
+            } else if (event.data === window.YT.PlayerState.ENDED) {
+              setState(prev => {
+                if (prev.queue.length > 0) {
+                  const [nextTrack, ...rest] = prev.queue;
+                  setTimeout(() => createPlayer(nextTrack.id), 0);
+                  return { ...prev, currentTrack: nextTrack, queue: rest, isPlaying: false };
+                }
+                return { ...prev, isPlaying: false, currentTime: 0, progress: 0 };
+              });
+            }
+          } catch { /* ignore */ }
+        },
+        onError: () => {
+          setState(prev => ({ ...prev, isPlaying: false }));
         },
       },
     });
   }, [startProgressTracking]);
 
   const play = useCallback((track: Track) => {
-    setState(prev => ({ ...prev, currentTrack: track, isPlaying: false }));
+    setState(prev => ({ ...prev, currentTrack: track, isPlaying: false, currentTime: 0, progress: 0 }));
     if (!apiReady.current) { pendingVideoId.current = track.id; return; }
     createPlayer(track.id);
   }, [createPlayer]);
 
   const togglePlay = useCallback(() => {
-    if (!playerRef.current) return;
-    if (stateRef.current.isPlaying) playerRef.current.pauseVideo();
-    else playerRef.current.playVideo();
+    try {
+      if (!playerRef.current) return;
+      if (stateRef.current.isPlaying) safePause(playerRef.current);
+      else safePlay(playerRef.current);
+    } catch { /* ignore */ }
   }, []);
 
-  const pause = useCallback(() => { playerRef.current?.pauseVideo(); }, []);
-  const resume = useCallback(() => { playerRef.current?.playVideo(); }, []);
+  const pause = useCallback(() => { safePause(playerRef.current); }, []);
+  const resume = useCallback(() => { safePlay(playerRef.current); }, []);
 
   const next = useCallback(() => {
     setState(prev => {
       if (prev.queue.length > 0) {
         const [nextTrack, ...rest] = prev.queue;
         setTimeout(() => createPlayer(nextTrack.id), 0);
-        return { ...prev, currentTrack: nextTrack, queue: rest };
+        return { ...prev, currentTrack: nextTrack, queue: rest, currentTime: 0, progress: 0 };
       }
       return prev;
     });
   }, [createPlayer]);
 
   const previous = useCallback(() => {
-    if (playerRef.current && playerRef.current.getCurrentTime() > 3) {
-      playerRef.current.seekTo(0, true);
-    }
+    try {
+      if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
+        const t = playerRef.current.getCurrentTime() || 0;
+        if (t > 3) playerRef.current.seekTo(0, true);
+      }
+    } catch { /* ignore */ }
   }, []);
 
   const setVolume = useCallback((v: number) => {
     setState(prev => ({ ...prev, volume: v }));
-    playerRef.current?.setVolume(v);
+    try { playerRef.current?.setVolume(v); } catch { /* ignore */ }
   }, []);
 
-  const seekTo = useCallback((seconds: number) => { playerRef.current?.seekTo(seconds, true); }, []);
+  const seekTo = useCallback((seconds: number) => {
+    try { playerRef.current?.seekTo(seconds, true); } catch { /* ignore */ }
+  }, []);
 
   const addToQueue = useCallback((track: Track) => {
     setState(prev => ({ ...prev, queue: [...prev.queue, track] }));
